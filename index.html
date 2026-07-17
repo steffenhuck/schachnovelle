@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schachnovelle</title>
+<meta name="description" content="Schachnovelle — a game of moves, after Stefan Zweig.">
+<script data-goatcounter="https://steffenhuck.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style>
+:root{
+  --paper:#f3ecdd; --ink:#1b1611; --faint:#7a6f60; --rule:#c9bda6;
+  --red:#9c1b2e; --choice:#3a3225;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --paper:#131110; --ink:#e5dcc9; --faint:#8d8272; --rule:#3a352c; --red:#d04a5c; --choice:#cfc5ae; }
+}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);}
+body{
+  font-family: Georgia, 'Palatino Linotype', Palatino, 'Times New Roman', serif;
+  font-size:1.06rem; line-height:1.62;
+  display:flex; min-height:100vh; flex-direction:column;
+}
+#page{
+  flex:1; width:100%; max-width:36em; margin:0 auto; padding:3.2rem 1.4rem 2rem;
+  box-sizing:border-box; transition:opacity .45s ease;
+}
+#page.fading{opacity:0;}
+#page.cell{max-width:27em; padding-top:4.6rem;}
+h1.title{
+  font-family:'Bodoni MT','Bodoni 72','Didot','Playfair Display',Georgia,serif;
+  font-weight:500; font-size:2.5rem; letter-spacing:.30em; text-transform:uppercase;
+  text-align:center; margin:2.2rem 0 .4rem; text-indent:.30em;
+}
+.subtitle{ text-align:center; font-style:italic; color:var(--faint); margin:0 0 .3rem;}
+.credit{ text-align:center; font-variant:small-caps; letter-spacing:.14em; color:var(--faint); font-size:.9rem; margin:.2rem 0 2rem;}
+hr.rule{ border:none; border-top:1px solid var(--rule); width:5.5em; margin:1.8rem auto;}
+.movehead{
+  font-variant:small-caps; letter-spacing:.20em; font-size:.82rem; color:var(--faint);
+  margin:0 0 1.6rem; text-align:center;
+}
+.movehead.off{ color:var(--faint); font-style:normal;}
+.movehead .no{ color:var(--ink); }
+#page.fever .movehead, #page.fever .movehead .no{ color:var(--red); }
+#page.fever .choices button:hover{ color:var(--red); }
+.txt p{ margin:0 0 1.05em; text-align:justify; hyphens:auto; -webkit-hyphens:auto;}
+.txt p.frag{ color:var(--faint); }
+.txt .q{ font-style:normal; }
+.choices{ margin:2.2rem 0 1rem; padding:0; list-style:none;}
+.choices li{ margin:.75em 0; }
+.choices button{
+  font:inherit; color:var(--choice); background:none; border:none; padding:0;
+  text-align:left; cursor:pointer; line-height:1.5;
+}
+.choices button::before{ content:"»\00a0"; color:var(--faint); }
+.choices button:hover{ color:var(--red); }
+.choices button.bare{ color:var(--faint); font-style:italic; }
+.choices button.bare::before{ content:""; }
+.finis{ text-align:center; margin-top:2.6rem; }
+.finis .f{ font-variant:small-caps; letter-spacing:.34em; font-size:.8rem; color:var(--faint); }
+.finis .name{
+  font-family:'Bodoni MT','Bodoni 72','Didot',Georgia,serif;
+  font-variant:small-caps; letter-spacing:.22em; font-size:1.5rem; margin:.5rem 0 1rem;
+}
+.finis .verdict{ font-style:italic; margin:0 0 1.6rem; }
+.finis .compare{ text-align:justify; hyphens:auto; }
+.finis .compare p{ margin:0 0 1.05em; }
+.again{ margin-top:2.4rem; }
+.again button{
+  font:inherit; font-variant:small-caps; letter-spacing:.2em; color:var(--faint);
+  background:none; border:none; cursor:pointer;
+}
+.again button:hover{ color:var(--red); }
+.preface{ margin-top:1.4rem; }
+.preface p{ text-align:justify; hyphens:auto; margin:0 0 1.05em;}
+.preface .sign{ text-align:right; font-style:italic; color:var(--faint); }
+.begin{ text-align:center; margin:2.6rem 0 1rem;}
+.begin button{
+  font:inherit; font-variant:small-caps; letter-spacing:.28em; font-size:1.05rem;
+  color:var(--ink); background:none; border:1px solid var(--rule); padding:.55em 1.6em; cursor:pointer;
+}
+.begin button:hover{ border-color:var(--red); color:var(--red); }
+footer{
+  text-align:center; padding:1.2rem 0 1.6rem; font-style:italic; font-size:.9rem;
+}
+footer a{ color:var(--faint); text-decoration:none; }
+footer a:hover{ color:var(--red); }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<footer><a href="https://steffenhuck.github.io">steffen huck</a></footer>
+<script>
+"use strict";
+/* ---------- state ---------- */
+let S;
+function reset(){ S = { f:{}, m:new Set() }; }
+function has(m){ return S.m.has(m); }
+
+/* ---------- title page ---------- */
+const TITLE = `
+<h1 class="title">Schachnovelle</h1>
+<p class="subtitle">a game of moves, after Stefan Zweig</p>
+<p class="credit">written in exile · published 1943 · this volume has no translator:<br>the German is Zweig’s own; the English throughout is the passenger’s</p>
+<hr class="rule">
+<div class="preface">
+<p>On a great passenger steamer that left New York at midnight, some years into our gracious great age, I made the acquaintance of a man I shall call, as I must, Dr.&nbsp;B. — of an old and honoured Viennese family, white at the temples in a way his face had not agreed to. He gave me his story once, entire, in two hours on a deck-chair, and I have set it down in the only notation I trust: as one sets down a game, move by move.</p>
+<p>But a score-sheet is a strange document. It records what was played and is silent about everything that might have been played instead. This book restores the silent part. At every move of his life the choices stand open again — his own, and others his story never contained; where he moved otherwise than he told me, I hold nothing in my hands but conjecture, and I say so plainly.</p>
+<p>The reader of a book follows; the reader of this book chooses.</p>
+<p class="sign">— the passenger who wrote it down</p>
+</div>
+<div class="begin"><button onclick="begin()">begin</button></div>
+`;
+
+/* ---------- nodes ---------- */
+const N = {
+
+/* ============ VIENNA ============ */
+n1:{ h:"Move 1 · <span class=no>Vienna, 11 March 1938</span>", t:s=>`
+<p>No plate on the door, no clients who could be named: for two generations your family’s law office in Vienna has done its work in silence — the fortunes of the great monasteries, the funds of certain members of the imperial house, kept moving, kept hidden, kept safe. You are Dr.&nbsp;B., the last of the firm. On this evening of the eleventh of March the wireless brings the Chancellor’s voice, tired to breaking: Austria yields to Hitler. God protect Austria. In the safe lie papers enough to deliver monks, archdukes and twelve discreet men to the new masters. From the street, already, singing.</p>`,
+ c:s=>[
+  {l:"Burn the marked files, now, in the office stove.", to:"n2", m:"burned"},
+  {l:"Telephone your uncle, the Emperor’s former physician.", to:"n2", m:"telephoned"},
+  {l:"Take hat and coat and go to the Westbahnhof while the trains still run.", to:"f1"},
+ ]},
+
+n2:{ h:"Move 2 · <span class=no>the same night</span>", t:s=>`
+<p>${has("burned")?"The most dangerous of it is ash before midnight; the stove-iron is still warm under your hand.":"Your uncle’s counsel is an old man’s and a good one: the important things out of the house tonight — and you after them, if you can still go."} There remains the rest — deeds, deposit records, the correspondence of couriers who never wrote <span class=q>»His Majesty«</span> but always, as agreed, <span class=q>»Baron Fern«</span>. It fits, with pressing, into the laundry basket. Your housekeeper of twenty years stands in the doorway in her nightcoat, waiting to be told. Along the Ring the torches are moving; they say the first arrests began at dusk.</p>`,
+ c:s=>[
+  {l:"Send the basket with her to your uncle’s house.", to:"n3", f:"PAPERS"},
+  {l:"Keep everything by you. Law is law; they will need a warrant.", to:"n3"},
+  {l:"Go yourself — now, to the Westbahnhof — and let the basket follow if it can.", to:"f1"},
+ ]},
+
+n3:{ h:"Move 3 · <span class=no>Vienna, the thirteenth of March 1938</span>", t:s=>`
+<p>The evening the Chancellor abdicated — one day before Hitler entered Vienna — fists on your door. SS. You were allowed to put on your coat.</p>`,
+ c:s=>[
+  {l:"Go quietly.", to:"n4"},
+  {l:"Ask to see a warrant.", to:"n4", m:"warrant"},
+  {l:"Press your cigarette case on the sergeant.", to:"n4", m:"bribe"},
+ ]},
+
+n4:{ h:"Move 4 · <span class=no>the Hotel Metropole, March 1938</span>", cls:"cell", t:s=>`
+<p>Not the camp. You are led instead to the Hotel Metropole, headquarters of the Gestapo, and given — the distinction of a small class of prisoners from whom money or information is wanted — a room of your own. It sounds humane. It is arithmetic: a barrack full of bodies is company, and company is strength; a man alone under pressure strangles on his own thoughts. The door stays locked day and night. No book, no newspaper, no pencil; a window that stares at a fire-wall. They have taken your watch, that time should have no measure; your knife, that your veins should stay closed.${has("bribe")?" The sergeant kept the cigarette case; it appears in no inventory.":""} Around you, out of four walls and a silence, they have constructed the perfect Nothing: table, bed, washbasin, window, wallpaper.</p>`,
+ c:s=>[
+  {l:"Walk it off — four steps, turn, four steps.", to:"n5"},
+  {l:"Recite what you own by heart: Homer, the civil code.", to:"n5"},
+  {l:"Sit still and refuse them your fear.", to:"n5"},
+ ]},
+
+n5:{ h:"Move 5 · <span class=no>the Metropole, spring 1938</span>", cls:"cell", t:s=>`
+<p>The first interrogation comes at an hour you cannot name — they have your watch. Uniforms behind a table, a stack of files whose contents you cannot see, and the questions: the real ones, the false ones, the trick and the trap. Which securities for which monastery; which banks in Switzerland; whether you know a certain gentleman; what came by courier from Steenookerzeel, where the young Emperor keeps his court-in-exile. ${s.f.PAPERS?
+ "What they never mention is the basket. Did it reach your uncle? Do they have it on a shelf behind you? You cannot know — and every answer becomes a wager against what they may already hold.":
+ "On the table, face down, and then — gently — face up, lies a letter in your own typewriting. They have the office. They have everything you did not burn."}</p>`,
+ c:s=>[
+  {l:"Admit the harmless; guard the twelve names.", to:"n6"},
+  {l:"Deny everything, item by item, like a lawyer.", to:"n6"},
+  {l:"Concede only what the dead can no longer suffer for.", to:"n6"},
+ ]},
+
+n6:{ h:"Move 6 · <span class=no>the Metropole, spring 1938</span>", cls:"cell", t:s=>`
+<p>Then back — and this is the whole cunning of the method — back into the Nothing. Nothing to do, nothing to hear, nothing to see: around you, everywhere, without interruption, the void, without space and without time. You walk to and fro, and your thoughts walk with you, to and fro, to and fro. But even thoughts, insubstantial as they seem, need a footing, or they begin to spin and circle senselessly around themselves; even thoughts cannot bear the Nothing. You wait for something from morning to evening, and nothing happens. You wait again. Nothing happens. You wait, wait, wait; you think, think, think, until your temples ache. Nothing happens. You remain alone. Alone. Alone.</p>
+<p class="frag">I set down his own words as near as English and my memory can carry them: <span class=q>»one lived like a diver under the glass bell in the black ocean of that silence — a diver, even, who already suspects that the rope to the world above has parted.«</span></p>`,
+ c:s=>[
+  {l:"Keep a calendar: a scratch for every meal.", to:"n7"},
+  {l:"Let the days close over you like water.", to:"n7"},
+  {l:"Speak aloud, only to hear a voice.", to:"n7"},
+ ]},
+
+n7:{ h:"Move 7 · <span class=no>the Metropole, summer 1938</span>", cls:"cell", t:s=>`
+<p>Four months. Table, bed, washbasin, window, wallpaper. Interrogations; and between the interrogations, the Nothing.</p>`,
+ c:s=>[
+  {l:"Endure. One more day; always only one more.", to:"n8"},
+  {l:"Hammer on the door until someone comes.", to:"n8", m:"hammered"},
+ ]},
+
+n8:{ h:"Move 8 · <span class=no>the Metropole, July 1938</span>", cls:"cell", t:s=>`
+<p>There are small signs by which a brain reports that it is coming apart. You answer stammering now where you once answered in paragraphs; you watch the recording pen crawl across the protocol as though your own words were running away from you. One evening it is ready in your mouth: as the warder sets down the food you hear yourself scream after him — <span class=q>»Take me to the interrogation! I will say everything! Where the papers are, where the money is — everything, everything!«</span> By good fortune he does not hear. Perhaps he chooses not to. The door shuts. The scream stays in the room with you, and the choice survives the night.</p>`,
+ c:s=>[
+  {l:"Say it again tomorrow, to faces that will listen.", to:"c1"},
+  {l:"Bite it back. You said it to a shut door; no one heard, and no one ever need hear.", to:"n9"},
+ ]},
+
+n9:{ h:"Move 9 · <span class=no>the twenty-seventh of July 1938</span>", cls:"cell", t:s=>`
+<p>The twenty-seventh of July: a dark, rain-heavy day, and you know the date because in the anteroom of the examining magistrate, where they let you stand and wait — the waiting, too, belongs to the method — a calendar hangs on the wall, and in your hunger for anything printed you stare the figures into your brain, the two, the seven, the few letters of the month, until you have all but eaten them. Then the eyes go on begging. Two hours. A chair you may not sit on; a cabinet of files; and on the hooks of a wardrobe, three or four military coats, wet through. A drop hangs from one collar, and you watch it a full breathless minute — will it fall, will it hold — as though your life were fastened to a drop of rainwater. It falls. The eyes beg on. And then they stop: one of the coats hangs wrong. In its side pocket, a bulge — rectangular — and your knees understand before you do. A book.</p>`,
+ c:s=>[
+  {l:"Edge along the wall toward the coats, hands behind your back.", to:"n10"},
+  {l:"Look away first. Count the buttons — eight, eight, ten — and let the counting carry you along the wall.", to:"n10", m:"buttons"},
+ ]},
+
+n10:{ h:"Move 10 · <span class=no>the twenty-seventh of July 1938</span>", cls:"cell", t:s=>`
+<p>You stand close now, hands folded behind you like a man easing his back. Through the cloth your fingers read it plainly: rectangular, pliant, faintly creaking. A book. The thought goes through you like a shot: steal it. Hide it in the cell; read, read, at last read again. The warder by the door is bored with you. Your hands, behind your back, are already asking. If they catch you it is the cellar, or the wall. Against that: printed lines. Pages. Other men’s thoughts to think in place of your own.</p>`,
+ c:s=>[
+  {l:"Steal the book — press it up out of the pocket and under your waistband.", to:"n11"},
+  {l:"Let the book be. Step away from the coats.", to:"n10b"},
+ ]},
+
+n10b:{ h:"Move 10 · <span class=no>… and after</span>", cls:"cell", t:s=>`
+<p>You stepped away. The magistrate asked his questions; you gave your answers; they led you back to the room with the table, the bed, the washbasin, the window, the wallpaper. But the Nothing has a shape now: rectangular, pliant, faintly creaking. Night after night your hands read the cloth again; a hundred times you steal it, a thousand — every theft but the one that counted. A mind can live on bread and silence; it cannot live on a regret. Within three weeks you are at the door again, and this time the warder hears you, and this time you mean it.</p>`,
+ c:s=>[
+  {l:"Say everything. Let it end.", to:"c1", m:"nobook"},
+  {l:"Clench your teeth one more week.", to:"c1", m:"nobook clenched"},
+ ]},
+/* ============ THE BOOK ============ */
+n11:{ h:"Move 11 · <span class=no>the same evening</span>", cls:"cell", t:s=>`
+<p>Back along the corridor with the book at your belt — once it slips, and a false coughing fit saves it. Then the cell door. Alone; not alone.</p>`,
+ c:s=>[
+  {l:"Draw the book out at once.", to:"n12"},
+  {l:"Savour first the not-knowing: let it be Goethe, let it be Homer.", to:"n12", m:"dreamed"},
+ ]},
+
+n12:{ h:"Move 12 · <span class=no>the Metropole, that night</span>", cls:"cell", t:s=>`
+<p>${has("dreamed")?"You wished it thick with print and thin of margin; you wished it Goethe; you wished it Homer. ":""}Stretched on the bed, one ear cocked for boots, you draw it out at last: a chess repetitorium. One hundred and fifty master games, tournament scores, nothing else. If the window had opened you might have hurled it out in the first rage — you hungered for words and are given algebra: a2–a3, Nf1–g3, column after column of cipher without a key. And then, because a starving man reads anything, you read the cipher. The letters, you puzzle out, are the files of the board; the numbers, the ranks; each pair of signs is a piece set moving. The graph-paper squares begin, very faintly, to speak.</p>`,
+ c:s=>[
+  {l:"Learn the book’s language tonight.", to:"n13"},
+  {l:"Push the book under the mattress; sleep on it, literally, first.", to:"n13"},
+ ]},
+
+n13:{ h:"Move 13 · <span class=no>the Metropole, August 1938</span>", cls:"cell", t:s=>`
+<p>Your bedsheet, by heaven’s small mercy, is woven in checks. Folded right, it yields sixty-four squares. From your bread ration you pinch and knead a chess set — a king the size of a thumbnail, pawns like pills, one army darkened with dust from the window-ledge. Then, teeth set: the first master game, replayed crumb by crumb. It collapses at once; you have misread, misremembered, confused your files. Five times, ten times, twenty times, from the first move again. But who on earth has time as you have time — you, the slave of the Nothing, the millionaire of empty hours?</p>`,
+ c:s=>[
+  {l:"Again: the same game, until it stands.", to:"n14"},
+  {l:"Take the second game of the book instead; hunger is also a method.", to:"n14"},
+ ]},
+
+n14:{ h:"Move 14 · <span class=no>the Metropole, September 1938</span>", cls:"cell", t:s=>`
+<p>After six days the first game runs clean to its end. After a fortnight you no longer need the crumbs; after three weeks, not even the sheet: the signs of the book turn of themselves into pictures behind your forehead. The board has moved indoors. You hold it as a trained musician holds a score, hearing all the voices at once. And with it, at last, a day with bones in it: two games each morning, two each afternoon, a quick recapitulation at night. You are occupied without being consumed. Prisoner’s rations — but rations, for the first time, of meaning.</p>`,
+ c:s=>[
+  {l:"Keep the daily ration holy.", to:"n15", m:"rationed"},
+  {l:"When the hunger comes at night, feed it a fifth game.", to:"n15", m:"fifth"},
+ ]},
+
+n15:{ h:"Move 15 · <span class=no>the Metropole, October 1938</span>", cls:"cell", t:s=>`
+<p>It shows first where they least expect it: in the interrogation room. You have been drilling, without knowing it, in exactly their discipline — the feint, the covered threat, the answer that concedes a pawn to hold a file. You catch the trick questions in the air now${s.f.PAPERS?"; you concede only what cannot touch the basket — the basket they have never once named":""}. The uniforms exchange glances. Somewhere a note must be growing in your file: <span class=q>subject unaccountably restored</span>. They watch everyone else on this floor crumble on schedule, and they would give a great deal to know your source of supply.</p>`,
+ c:s=>[
+  {l:"Give them nothing, in better order than ever.", to:"n16"},
+  {l:"Allow yourself one counter-question: what, gentlemen, is intended for me?", to:"n16", m:"counterq"},
+ ]},
+
+n16:{ h:"Move 16 · <span class=no>the Metropole, November 1938</span>", cls:"cell", t:s=>`
+<p>Two and a half months, perhaps three. Then, without warning, the dead point. You have played each of the hundred and fifty games twenty times, thirty; they have no surprise left, no resistance, no weight. The opening falls and the whole score clatters after it like a coin down a slot. The book is spent. The sheet is a sheet again. The Nothing stands at the door with its patient face. One road remains, and you can see from here that it is not a road but a ledge: to invent new games — to play against yourself, splitting, for the length of every game, into a White self that must not know what the Black self intends.</p>`,
+ c:s=>[
+  {l:"Step onto the ledge: yourself against yourself, White against Black.", to:"n17"},
+  {l:"Hold to the hundred and fifty as to a breviary: ration their novelty, reread the masters as one rereads scripture.", to:"n17t"},
+ ]},
+
+n17:{ h:"Move 17 · <span class=no>the Metropole, winter 1938</span>", cls:"cell", t:s=>`
+<p>It is, of course, an absurdity: chess is a war of two closed minds, and you propose to be both — to know and not-know at a stroke, like a man trying to jump over his own shadow. And yet it works, because it must. You partition your skull like a lodging-house. My White self plays, and shuts the door; my Black self puts its ear to the wall. Each keeps secrets; each cheats at keeping them; each rages when the other profits. And after every game one of the two selves is beaten — you notice it already, a fine crack running through the arrangement — and the beaten one demands revanche.</p>`,
+ c:s=>[
+  {l:"A pause between games. Walk. Cool the lodgers.", to:"n18"},
+  {l:"The next game at once — one of you is owed satisfaction.", to:"n18"},
+ ]},
+
+n18:{ h:"Move 18 · <span class=no>the Metropole, winter 1938–39</span>", cls:"cell", t:s=>`
+<p>The pauses shrink of themselves. Scarcely has White moved when Black is stabbing forward; scarcely is a game done when one self has challenged the other, since always one of your two chess-selves is beaten and wants revenge. How many games you play against yourself in those weeks — a thousand, more — you will never be able to say. You pace faster and faster while the positions boil; you scream at yourself — <span class=q>»faster! faster!«</span> — when one self lags; you drain the water jug in two draughts and your tongue is dry the next minute; you wake with a wet forehead and find the game has gone on in your sleep. The thing that has you has a name now, though medicine has not learned it yet: chess-poisoning. And under everything, like a pedal note: one game more. Always only one game more.</p>`,
+ c:s=>[
+  {l:"One game more.", to:"n19", f:"POISON"},
+  {l:"Stop: grip the table-edge and count a hundred.", to:"n19", f:"POISON", m:"counted"},
+ ]},
+
+n19:{ h:"Move 19 · <span class=no>a day without hours, early 1939</span>", cls:"cell fever", t:s=>`
+<p class="frag">Of the end he could tell me only what was afterwards told to him; I set it down as I received it, in fragments.</p>
+<p>${has("counted")?"You counted; and behind your temples, uninvited, a pawn moved. ":""}A day comes that is all fever and no hours. The two selves will not wait for each other now; the moves fall like blows; somewhere very far off a key turns — the warder, alarmed by shouting, stands in the room, and the room is the sixty-four squares, and something must, at last, at last, move—</p>`,
+ c:s=>[
+  {l:"»Move, wretch! Move, coward!« — at the warder’s throat.", to:"n20", m:"throat"},
+  {l:"Past him — the corridor, the window, the white light of it.", to:"n20", m:"window"},
+ ]},
+
+n20:{ h:"Move 20 · <span class=no>a hospital in Vienna, spring 1939</span>", t:s=>`
+<p>Glass; a deep red line across the right hand; darkness. — Then a waking unlike any waking of that year: softness, wide light, a window without bars giving onto green, moving trees, and behind you voices, human voices, speaking low. A nurse — a woman’s voice, warm, almost tender; you had forgotten the register existed. Your hand is a white bundle. At noon comes the doctor, an elderly, friendly man who knows your family’s name and honours your uncle, and who asks, oddly, whether you are a mathematician or a chemist: in the fever you shouted formulas — c3, c4, f7. Then, having glanced first at the door: <span class=q>»An acute irritation of the nerves. Understandable. Since the thirteenth of March — yes? You are not the first this house has had from that hotel.«</span></p>`,
+ c:s=>[
+  {l:"Tell the doctor everything: the room, the book, the two selves.", to:"n21", f:"SCAR", m:"toldDoc"},
+  {l:"Call it overwork; keep the cell inside the cell.", to:"n21", f:"SCAR"},
+ ]},
+
+/* ---- temperance branch ---- */
+n17t:{ h:"Move 17 · <span class=no>the Metropole, winter 1938</span>", cls:"cell", t:s=>`
+<p>You do not step onto the ledge. You make the hundred and fifty a liturgy instead: so many games and no more, read slowly, read aloud in the mind, annotated against the wall’s authority; you forbid yourself the fifth game as a monk forbids himself the second glass. Some evenings the forbidden thing scratches at the door of you — a new game, your own game, only one — and you sit on your hands and recite Homer at it until it goes. It is not victory; it is housekeeping. But the days pass through it upright, one after another, like men filing out of danger.</p>`,
+ c:s=>[
+  {l:"Hold the line another month.", to:"n18t"},
+  {l:"Petition the magistrate, in perfect legal form: books — any books — in exchange for nothing.", to:"n18t", m:"petition"},
+ ]},
+
+n18t:{ h:"Move 18 · <span class=no>the Metropole, winter 1938–39</span>", cls:"cell", t:s=>`
+<p>A grey winter, seen from the inside of a locked hotel room. The interrogations lose conviction; the same questions come round like horses on a carousel, and you hand them back the same courteous nothing.${has("petition")?" The petition is neither granted nor refused; it is filed. Being filed, you begin to understand, is the local form of mercy.":""} You are costing them a room. In March the corridor wireless carries a jubilation you cannot parse through the door; later you will learn Bohemia has fallen, and with it Austria has become, for the file-keepers, yesterday’s business. Locks are cheap; attention is dear. Somewhere upstairs, a pen is weighing you.</p>`,
+ c:s=>[
+  {l:"Be nothing. Take up no space in any mind.", to:"n21", f:"TEMPERANCE"},
+  {l:"Ask, in writing, for the disposition of your case.", to:"n21", f:"TEMPERANCE", m:"asked"},
+ ]},
+
+n21:{ h:"Move 21 · <span class=no>Vienna, spring 1939 — fourteen days</span>", t:s=> s.f.TEMPERANCE ? `
+<p>The pen upstairs finds for release. Hitler has Bohemia now; Austria is a closed file, and you are a cost without a yield. You sign an undertaking to leave your country within fourteen days, and the fourteen days fill themselves with the thousand papers of the hunted — military record, police, taxes, passport, visa, certificate of health — everything a former citizen of the world requires, in our gracious great age, in order to stop existing officially in the place he was born. You walk out with clean hands, a quiet pulse, and one hundred and fifty games of chess laid up in your skull like preserves against a winter that may never end.</p>` : `
+<p>What the doctor reported to your gaolers he never told you; what is certain is that it worked. Unfit for their purposes — or no longer worth them: Hitler has Bohemia now, Austria is a closed file. You sign an undertaking to leave your country within fourteen days, and the fourteen days fill themselves with the thousand papers of the hunted — passport, visa, certificate of health — everything a former citizen of the world requires in our gracious great age. At the last handshake the doctor holds your hand a moment, the scarred one. <span class=q>»One thing more. Whoever has once been poisoned stays endangered for life. With a chess-poisoning — even a healed one — go near no chessboard again.«</span></p>`,
+ c:s=> s.f.TEMPERANCE ? [
+  {l:"The consulates, the queues, the stamps — be gone quickly.", to:"n22"},
+  {l:"One last walk past the office door, sealed now, before the train.", to:"n22", m:"lastwalk"},
+ ] : [
+  {l:"Swear it to the doctor: never again.", to:"n22", m:"oath"},
+  {l:"Smile, and thank the doctor. A game is only a game.", to:"n22", m:"smiled"},
+  {l:"There is a café on the Herrengasse where the chess corner never closes. Fourteen days is thirteen more than a visit needs.", to:"k1", cond:s=>s.f.POISON},
+ ]},
+/* ============ THE CROSSING ============ */
+n22:{ h:"Move 22 · <span class=no>harbours, 1939–1941</span>", t:s=>`
+<p class="frag">Of the months that follow I hold only harbours: a night boat, a grey pier, New York at last, and a ticket south. He never said more; I never asked.</p>`,
+ c:s=>[
+  {l:"Board the liner early; keep to the cabin.", to:"n23"},
+  {l:"Board late; watch the gangway faces.", to:"n23"},
+ ]},
+
+n23:{ h:"Move 23 · <span class=no>at sea, the first night</span>", t:s=>`
+<p>On the great liner that leaves New York at midnight, flashbulbs at the rail: some celebrity taken aboard at the last hour. Here, reader, I board my own chronicle, with a friend’s remark beside me: <span class=q>»You have a rare bird on board. Czentovic.«</span> Mirko Czentovic, the world chess champion: a Danube boatman’s orphan taken in, out of pity, by a village priest; a boy so dull the good man could not teach him his letters — until one winter evening the mute child finished the priest’s interrupted game against the gendarmerie sergeant and beat him twice, and the priest cried <span class=q>»Balaam’s ass!«</span> — the miracle of the dumb thing that spoke. World champion at twenty; unable to this day to write a sentence in any language without error, or to play one game blind; and, on the evidence, unable to care.</p>`,
+ c:s=>[
+  {l: has("oath")?"You have sworn off the game. The cabin, then, and a borrowed novel.":"The cabin, then, and a borrowed novel.", to:"n24"},
+  {l:"The promenade deck; the sea at least is nobody’s opponent.", to:"n24"},
+  {l:"Ask the steward, casually, what a world champion does all day.", to:"n24", m:"steward"},
+ ]},
+
+n24:{ h:"Move 24 · <span class=no>at sea, the second day</span>", t:s=>`
+<p>Czentovic shows himself twice daily: hands locked behind his back, the proud self-sunk bearing of Napoleon in the well-known picture.${has("steward")?" The steward reports: he keeps his cabin and drills positions on a huge board, all day, alone.":""} He plays only for money — two hundred and fifty dollars a game.</p>`,
+ c:s=>[
+  {l:"Keep your distance from the champion.", to:"n25"},
+  {l:"Let yourself look at him; looking costs nothing.", to:"n25"},
+ ]},
+
+n25:{ h:"Move 25 · <span class=no>at sea, the third day</span>", t:s=>`
+<p>On the third day out, crossing the smoking room, you see what stops your foot mid-stride: men bent over a chessboard. Real squares, real carved wood, two living players face to face — you had, I think, honestly forgotten that the game exists in bodies. At the middle of the table sits a stocky Scot named McConnor — oil money out of California, a jaw like masonry, a self-made man to whom any defeat, at anything, is an insult to the person — and McConnor, with a syndicate of passengers whispering at his shoulders, is playing Czentovic himself, at cash rates, and being taken apart. The syndicate’s pawn stands on c2, one square from becoming a queen; McConnor’s hand is already out; and you can see — you alone in that room — the trap under it.</p>`,
+ c:s=>[
+  {l:"Go to the table.", to:"n26"},
+  {l:"Walk on. It is nothing of yours.", to:"n25b"},
+ ]},
+
+n25b:{ h:"Move 25 · <span class=no>… that evening</span>", t:s=>`
+<p>You walked on — and heard the end of it anyway at dinner, twice, with variations: the pawn went to c1, the new-made queen lived exactly one move, and the champion pocketed his two hundred and fifty dollars. The Scot has demanded revanche for tomorrow at three, and would pay, they say, a thousand for one drawn game. All evening the smoking room stands in your head like a lit window at the end of a dark street.${has("oath")?" You gave a doctor your word once.":""}${has("smiled")?" A doctor warned you once; you smiled at him.":""}</p>`,
+ c:s=>[
+  {l:"Tomorrow at three, look in at the smoking room. Only look.", to:"n26", m:"reluctant"},
+  {l:"Keep to the open deck. Keep clear of the board.", to:"n25c"},
+ ]},
+
+n25c:{ h:"Move 25 · <span class=no>… the fourth day, noon</span>", t:s=>`
+<p>You kept the deck; the deck did not keep you. The steward — stewards see everything — has mentioned to the gentlemen how a pale passenger stopped mid-stride yesterday at the sight of a chessboard, and at noon McConnor plants himself in front of your deck-chair, jaw first: he needs, the syndicate needs, every man on this ship who so much as knows the moves; today the champion will be beaten, or he, McConnor, will know the reason. It would be discourteous to be dragged; he is prepared to drag you.</p>`,
+ c:s=>[
+  {l:"»I have not sat at a board in twenty-five years« — and go with him anyway, to say it to the others.", to:"n26", m:"reluctant"},
+  {l:"Let McConnor lead you in; watching commits you to nothing.", to:"n26", m:"reluctant"},
+ ]},
+
+n26:{ h:"Move 26 · <span class=no>the smoking room</span>", t:s=>`
+<p>So you are standing at the consultation table${has("reluctant")?" after all":""}, when it happens. ${has("reluctant")?
+ "The revanche game builds, by the sea’s own little joke, to a crisis that is cousin to the one you walked away from: the syndicate’s pawn again on c2, one push from a new queen — and the push again poison.":
+ "The position is the one you saw from across the room: the syndicate’s pawn on c2, one push from a new queen — and the push is poison."}
+You read the whole sad remainder as off a printed page: the bishop takes the new-made queen, the knight retakes, and meanwhile Czentovic’s passed pawn slides through to d7, the rook is threatened, and in nine or ten moves it is over — almost the constellation of Alyekhin against Bogolyubov, Pistyan, 1922. McConnor’s fingers are on the pawn. What happens next you do not decide; it decides — as one snatches at a child leaning over a railing—</p>`,
+ c:s=>[
+  {l:"Seize McConnor’s arm: »For God’s sake! Not that!«", to:"n27"},
+  {l:"From behind him, low, only: »Not the queen. Not yet.«", to:"n27", m:"low"},
+ ]},
+
+n27:{ h:"Move 27 · <span class=no>the smoking room</span>", t:s=>`
+<p>The table turns on you as one face — and now there is no way back. Move by whispered move you steer the syndicate: the king out of the fatal file first; then the rook across; concede nothing, press everything. Czentovic, called back again and again to a board that has stopped obeying him, grows slower, and slower still, and finally — for the first time in anyone’s memory of him — sits down. At the end he studies the wood a long minute and says, evenly: <span class=q>»Remis.«</span> A draw, wrung from the world chess champion by a chorus with a stranger for a conductor. The room detonates. Through the noise Czentovic’s eye goes down the rows, patient as a horse-dealer’s, until it finds yours: he knows a rider when he has been ridden. And McConnor is shouting it before you can move: <span class=q>»You! You alone against him! You alone!«</span></p>`,
+ c:s=>[
+  {l:"Refuse — and get out, now, into the air.", to:"n28"},
+  {l:"»Tomorrow, then. Three o’clock.« Accept, and be done refusing.", to:"n29", m:"rash"},
+ ]},
+
+n28:{ h:"Move 28 · <span class=no>the promenade deck, that evening</span>", t:s=>`
+<p>You escape to the promenade deck — and here I finally enter the story I am telling: I was sent after you, the delegation’s Austrian to fetch the Austrian. I found a man of perhaps forty-five in a deck-chair with a book he was not reading, and I put our shameless request: play Czentovic; McConnor underwrites every dollar of it. You looked at the sea a while. So I asked the impolite question instead, the true one — how does a man who claims twenty-five years away from the board play like that? I collect monomanias, I confess it; and I had already seen the small twitch that runs at the corner of your mouth.</p>`,
+ c:s=>[
+  {l:"Tell him the whole of it, from the eleventh of March onward.", to:"n29", f:"TOLD"},
+  {l:"»I had, at one period, a great deal of time on my hands. Forgive me — the gong.«", to:"n29", m:"closemouthed"},
+ ]},
+
+n29:{ h:"Move 29 · <span class=no>nightfall</span>", t:s=>`
+<p>${s.f.TOLD?"Two hours it took; the dinner gong ended it. At the rail he turned back once: one game only — tell the gentlemen that.":"One game only — you send that word, at least, to the gentlemen."} A last stroke under an old account; not a new beginning. Three o’clock.</p>`,
+ c:s=>[
+  {l:"Sleep, if the sea allows.", to:"n30"},
+  {l:"Stand a while where the wake burns green behind the ship.", to:"n30"},
+ ]},
+
+n30:{ h:"Move 30 · <span class=no>the smoking room, three o’clock</span>", t:s=>`
+<p>Three o’clock; the smoking room ringed two deep; ship’s officers off watch crowding the door. Czentovic keeps the room waiting his ten minutes — aplomb is also an opening — and then you sit, and the game shows every difference between two kinds of mind. He is a block: eyes down, motionless, thinking with a visible labour of the whole body, as if each move were masonry. You answer at once, each time, as though you had long since finished waiting for him — because you have: his combinations arrive like guests announced a week ago. The pauses stretch. Seven minutes over a move, then ten; the room learns the ticking of the little control clock. The waiting is the whole battle now, and everyone bears it in his own way.</p>`,
+ c:s=>[
+  {l:"Bear the waits lightly — chat with the onlookers, light a cigarette; it is only a game.", to:"n31"},
+  {l:"Sit as still as Czentovic sits; give him back his stone.", to:"n31", m:"stone"},
+  {l:"Needle him: »One can also think standing, master.«", to:"n31", m:"needle"},
+ ]},
+
+n31:{ h:"Move 31 · <span class=no>the forty-second move</span>", t:s=>`
+<p>At the forty-second move, after two hours and three quarters, it happens. Czentovic’s hand rises — the room leans in for the move — and instead, with a slow push of the knuckles, it sweeps his own pieces from the board. He has resigned rather than be mated in public view. The impossible stands accomplished: the world chess champion beaten in open play by a nobody${s.f.SCAR?", by a right hand with a white scar across it":""}, by a man twenty-five years from his last board. The room comes off its chairs; McConnor pounds your shoulder like a drill.${has("needle")?" Only Czentovic has not moved; the needle you put in him is still in him.":" Only Czentovic has not moved."} When the noise has spent itself he lifts his head, looks at you with stone eyes, and asks: <span class=q>»Another game?«</span></p>`,
+ c:s=>[
+  {l:"»Selbstverständlich.« Of course.", to:"n32", cond:s=>!s.f.TEMPERANCE},
+  {l:"»Selbstverständlich.« Of course.", to:"n32t", cond:s=>s.f.TEMPERANCE},
+  {l:"Rise and bow: one game was the bargain, and the account is closed.", to:"e1", m:"declined"},
+ ]},
+/* ============ ENDGAME ============ */
+n32:{ h:"Move 32 · <span class=no>the second game</span>", cls:"fever", t:s=>`
+<p>He means it differently now; the whole room can feel it. This time Czentovic does not stand between moves; he sits, low and walled, and he has found your weak square — not on the board: in the clock. Four minutes over the plainest opening move in the world, the king’s pawn two squares forward. Seven over the reply to your reply. He is not thinking. He is letting you cook. You know it, and the knowing helps nothing. The thirst is back; the glass is empty twice${s.f.SCAR?"; the scar has gone red across your hand":""}. And when you stand to escape the waiting, you find yourself walking — four steps, turn, four steps, turn — and I, watching, went cold: you were pacing out a room that was not there${s.f.TOLD?", a room I had been told the exact measure of":", a room whose measure I would learn only much later"}. <span class=q>»Seventeen games,«</span> you say aloud to no one, <span class=q>»I could have played seventeen games in this crawl.«</span></p>`,
+ c:s=>[
+  {l:"(Czentovic considers)", to:"n33", bare:true},
+ ]},
+
+n33:{ h:"Move 33 · <span class=no>the nineteenth move</span>", cls:"fever", t:s=>{
+ let base = `
+<p>Somewhere in the waiting your lips have begun to move. I heard it grow — a murmur without words, then with them: squares, checks, a hissed <span class=q>»faster«</span>. And at Czentovic’s nineteenth move, before his hand has left the piece, you drive your bishop forward and cry out, so loudly the whole room jumps: <span class=q>»Check! Check to the king!«</span></p>
+<p>On the board there is no check. There is no check anywhere near the board. Czentovic looks — slowly, slowly — from the position to you, and something terrible begins to happen to his mouth: it smiles. He savours it to the bottom, and then says, with false courtesy, to the room: <span class=q>»I regret — I see no check. Do the gentlemen perhaps see a check against my king?«</span> You stare at the wood. <span class=q>»But the king belongs on f7,«</span> you hear your own voice explaining, <span class=q>»it stands wrong, everything stands wrong on this board — the pawn belongs on g5, not g4 — this is a different game entirely, this is—«</span></p>`;
+ if (s.f.TOLD && s.f.SCAR) base += `
+<p>A hand closes hard on your forearm. A finger draws, once, slowly, the line of the scar across your hand. A voice, close to your ear, says one word: <span class=q>»Remember!«</span></p>`;
+ else base += `
+<p class="frag">No hand came. You had told no one on that ship your story; I sat two chairs away and knew nothing; there was no one in the room with a word that could reach you.</p>`;
+ return base; },
+ c:s=> (s.f.TOLD && s.f.SCAR) ? [
+  {l:"Hear it. Surface. Stop.", to:"e1"},
+  {l:"Tear your arm free — the game, the true game, must be finished.", to:"e3", m:"torefree"},
+ ] : [
+  {l:"(the other game continues)", to:"e3", bare:true},
+ ]},
+
+n32t:{ h:"Move 32 · <span class=no>the second game</span>", t:s=>`
+<p>He means it differently now: this time Czentovic plays the clock as much as the board — four minutes over the plainest opening move in the world, seven over the reply to your reply. He is waiting for you to cook. And you do not cook. You have out-sat the Nothing itself; ten minutes a move is a Sunday to you. You chat in the pauses, taste the old word the Italians hid inside <span class=q>dilettante</span> — <span class=q>diletto</span>, delight — and each time his heavy hand finally moves, you answer as though the move had been announced a week ago. Somewhere past the fortieth move his slowness stops being a weapon and becomes only slowness. The room sees it before he does.</p>`,
+ c:s=>[
+  {l:"Play for the win.", to:"e2"},
+  {l:"Play for the beauty of the thing — the win can follow if it likes.", to:"e2", m:"beauty"},
+ ]},
+
+/* ============ CORRIDOR I — FLIGHT ============ */
+f1:{ h:"off the score · <span class=no>the Westbahnhof, night of 11–12 March 1938</span>", t:s=>`
+<p>The station is full of those who understood quickly: too much hand-luggage, too many fur coats for the season, a silence with sweat in it. You buy, with cash, a ticket to Feldkirch on the Swiss frontier.${has("burned")?" The worst of the papers are ash; the rest lie sorted in a safe that will be opened by other hands.":s.f.PAPERS?" The basket is on its way to your uncle; the office keys are still warm in your pocket.":" Behind you, in the safe, everything lies unburned — every name, every account, every courier’s letter — sorted, docketed, ready for other hands."} The night train stands breathing on track three. Duty, that old chancery voice, says: go back; the basket, the stove, the twelve names. The train says only: track three.</p>`,
+ c:s=>[
+  {l:"Board the night train to Feldkirch.", to:"f2"},
+  {l:"Turn back to the office — the stove, the basket, the waiting.", to:"n2"},
+ ]},
+
+f2:{ h:"off the score · <span class=no>Feldkirch, 12 March 1938</span>", t:s=>`
+<p>Grey morning on the frontier, and the frontier already wears the new armband. Men in uniforms a day old walk the corridor, hunting Jews and money — and finding both, further down the carriage; you hear the luggage hit the platform. Your turn: a lawyer’s papers, a lawyer’s face, a business journey to Zurich. The boy in the uniform is nineteen and wants, more than anything, to be spoken to as an official.</p>`,
+ c:s=>[
+  {l:"Answer as a lawyer: precisely, completely, and not one word more.", to:"f3"},
+  {l:"Offer the young official warmth — cigarettes, small talk, the weather over the Rhine.", to:"f3", m:"charmed"},
+ ]},
+
+f3:{ h:"off the score · <span class=no>Zurich, summer 1938</span>", t:s=>`
+<p>Discreet money answers to discreet letters, and no one alive writes more discreet letters than you. Zurich fills with Austrians who understood quickly; word crosses the border after them: the office sealed; the little clerk you once hired out of charity — the Gestapo’s ears in your own anteroom, it turns out — decorated and promoted; your name on a list. ${s.f.PAPERS?"And the basket reached your uncle: what you guard is still guarded.":"And the safe is theirs: what you guarded is guarded no more, and some of it has begun to convict."} In autumn a letter comes with a Belgian stamp and no signature, only a small drawn crown, asking whether the doctor of laws would continue, in altered circumstances, his family’s old employment.</p>`,
+ c:s=>[
+  {l:"Answer the crowned letter: yes. Belgium, and the old employment.", to:"f4"},
+  {l:"Let the letter lie in the drawer a season — then answer it anyway; October is a month for surrenders.", to:"f4", m:"delayed"},
+ ]},
+
+f4:{ h:"off the score · <span class=no>Steenookerzeel, 1938–1939</span>", t:s=>`
+<p>A castle in Brabant with a moat and insufficient stoves: Steenookerzeel, where the young Emperor keeps his court-in-exile. You keep its ledgers — claims, inventories, the properties the Reich has swallowed, entered in your exact chancery hand against a restoration that recedes a little further with every entry. It is the family trade with the family removed: silence, exactness, other people’s fortunes.</p>
+<p class="frag">Here my documentation thins, reader, and I say so plainly: of this year I possess two letters to his uncle, a receipted tailor’s bill from Brussels, and the household book of a court that does not exist, which records under salaries: <span class=q>to the doctor of laws, faithfully, the usual.</span></p>`,
+ c:s=>[
+  {l:"Keep the ledgers as if the empire were real; exactness is a country too.", to:"f5"},
+  {l:"Begin, quietly, a second book: who took what, from whom, dated — for a reckoning after.", to:"f5", m:"secondbook"},
+ ]},
+
+f5:{ h:"off the score · <span class=no>the roads, May 1940</span>", t:s=>`
+<p>The war comes over the castle at dawn, with engines. South, then, on roads the colour of luggage — Brabant, France, the columns walking. In two suitcases: the ledgers of an empire that does not exist${has("secondbook")?", and the second book, the dated one":""}.</p>`,
+ c:s=>[
+  {l:"At the Loire, burn the ledgers; paper is weight, and weight is death on these roads.", to:"f6", m:"burnedledgers"},
+  {l:"Carry the ledgers. A clerk who burns his books is only a refugee.", to:"f6"},
+ ]},
+
+f6:{ h:"off the score · <span class=no>Lisbon, summer 1940</span>", t:s=>`
+<p>Lisbon, harbour of last boats. A visa clerk’s window; a queue of the formerly indispensable. ${has("burnedledgers")?"Your hands are empty now, and lighter than you can account for.":"The suitcases stand between your feet, heavier than any restoration will ever repay."} Somewhere east the country that expelled no one — because it arrested instead — has swallowed your city whole; somewhere west there is a boat. You have kept books for God’s anointed and for no one; you have signed nothing false; you have seen no cell. It is, by the arithmetic of our gracious great age, a triumph.</p>`,
+ c:s=>[
+  {l:"Take the boat, wherever it is going.", to:"e5"},
+  {l:"Stay by the window one more week — there may be word from the court, from the uncle, from anyone.", to:"e5", m:"lingered"},
+ ]},
+
+/* ============ CORRIDOR II — THE DEPOSITION ============ */
+c1:{ h:"off the score · <span class=no>the Metropole, late summer 1938</span>", t:s=>`
+<p>${has("nobook")?(has("clenched")?"The week passed; the words chose themselves. ":"")+"They do not make you wait in the anteroom this time; there is nothing in you left to soften.":"They come for you the next morning; eagerness, too, goes into a file."} A different room: a stenographer, a typewriter, coffee — real coffee — set at your elbow like a fee. They are courteous now. Courtesy, you understand with the part of you that still stands apart and watches, is the receipt they issue for surrender. The examining magistrate uncaps his pen. <span class=q>»Whenever you are ready, Herr Doktor. Begin where you like. We have time.«</span> — For a year they had the Nothing; now, suddenly, they have time. You begin.</p>`,
+ c:s=>[
+  {l:"Begin at the edges: small names, the dead, the emigrated.", to:"c2", m:"edges"},
+  {l:"Begin at the centre: the funds. Money confesses more quietly than men.", to:"c2"},
+ ]},
+
+c2:{ h:"off the score · <span class=no>the Metropole, weeks later</span>", t:s=>`
+<p>${s.f.PAPERS?
+ "You alone know where everything lies — the basket reached your uncle, and its contents live in your head, whole. So every sentence you speak is new to them, and every sentence convicts: an account in Fribourg becomes a monastery’s prior; a safe-deposit in Zug becomes an archduke’s equerry. You are not corroborating. You are authoring.":
+ "They had the safe all along; most of what you tell them they hold already in your own typewriting. Your treason, it turns out, is of the cheaper kind — corroboration, a second signature under an existing ruin. It comforts exactly as much as it should."}
+${has("edges")?" The small names bought you three sessions; then the pen stopped moving at small names.":""}</p>`,
+ c:s=>[
+  {l:"Name the accounts; hold back the living men as long as arithmetic allows.", to:"c3"},
+  {l:"Name what they ask, as they ask it. The distinction you are protecting no longer exists.", to:"c3", m:"namedall"},
+ ]},
+
+c3:{ h:"off the score · <span class=no>Vienna, winter 1938–39</span>", t:s=>`
+<p>Winter. You are useful, and usefulness is warm: a flat, a stove, a minder at the corner. Of the twelve discreet men, ${s.f.PAPERS?"five":"three"} are arrested on matter that traces to your sessions; your uncle is questioned and released — too known, too old, too visited. He does not write.</p>`,
+ c:s=>[
+  {l:"Write to your uncle anyway. Once. An accounting.", to:"c4", m:"wrote"},
+  {l:"Do not write. Some doors are better sealed from both sides.", to:"c4"},
+ ]},
+
+c4:{ h:"off the score · <span class=no>Vienna, 1939</span>", t:s=>`
+<p>They find you a desk — the administration of seized ecclesiastical property, where your expertise meets their inventory. The monasteries’ cellars pass through your ledgers a second time, the other direction. You are precise; precision is the last dignity on offer at that desk${has("wrote")?". The letter to your uncle came back unopened, which is also an answer":""}. In the street, acquaintances develop a sudden interest in shop windows. The city knows. Cities always know.</p>`,
+ c:s=>[
+  {l:"Work exactly. If it must be done, let it be done without one false comma.", to:"c5"},
+  {l:"Work badly — a saboteur of commas, a mislayer of files, small grit in a large machine.", to:"c5", m:"grit"},
+ ]},
+
+c5:{ h:"off the score · <span class=no>Vienna, 1941</span>", t:s=>`
+<p>By 1941 you are squeezed dry, and they know it before you do: the minder stops coming — you are no longer worth watching. There is a war on in the East; the Metropole has newer guests.${has("grit")?" Your small sabotage was noticed once, docketed, and forgiven: grit implies a machine still worth grinding.":""} You keep the desk, the flat, the stove. In the evenings you stand at the window over the Danube canal while the city darkens on schedule, and you conduct, in the honest privacy of the damned, your own hearing — question, answer, question. It never adjourns.</p>`,
+ c:s=>[
+  {l:"Remain at the window.", to:"e4"},
+  {l:"Draw the blackout curtain.", to:"e4", m:"curtain"},
+ ]},
+
+/* ============ CORRIDOR III — THE WHITE KING ============ */
+k1:{ h:"off the score · <span class=no>the Café Central, spring 1939</span>", t:s=>`
+<p>Fourteen days to leave the Reich; a visit needs one. The chess corner of the Café Central, marble tables, the eternal kibitzers — and the horror and joy of it together: real pieces, after a year of ciphers, real wood under real fingers, like the astronomer who computed a planet on paper and then sees it burning in the sky. You beat the corner one man after another, without a word, the way a certain village boy once beat a café full of notables. I record the rhyme; I do not think you heard it then.</p>`,
+ c:s=>[
+  {l:"Come back tomorrow. Play for stakes.", to:"k2", m:"stakes"},
+  {l:"Come back tomorrow. Play for nothing; the game is the wage.", to:"k2"},
+ ]},
+
+k2:{ h:"off the score · <span class=no>Vienna, the last week</span>", t:s=>`
+<p>Word travels along the marble. On the third afternoon a ruined master is produced — a man who once drew with Lasker and now annotates for coffee — and you play him six games and win four. He looks at you a long time afterward. <span class=q>»You play like no school on earth,«</span> he says. <span class=q>»You play like a man playing an absent enemy.«</span></p>`,
+ c:s=>[
+  {l:"Answer him: »I learned in a small room.« No more than that.", to:"k3"},
+  {l:"Answer him nothing. Set up the pieces again.", to:"k3", m:"silent"},
+ ]},
+
+k3:{ h:"off the score · <span class=no>Paris, summer 1939</span>", t:s=>`
+<p>The expulsion carries you to Paris, and in Paris the trade finds you: an agent — the same trade that once packaged the boy Czentovic for the world, a Koller of the western circuit — who knows exactly what a stateless wonder is worth in column-inches. There is, he says, a team tournament of all nations in Buenos Aires in August; a berth can be found for a man with no nation, if the man can be written about. You have a scar he wants to put in the programme notes.</p>`,
+ c:s=>[
+  {l:"Sign with the agent — and keep the scar out of the programme.", to:"k4", m:"scarkept"},
+  {l:"Sign with the agent on his terms. Let them print what they like; paper is paper.", to:"k4"},
+ ]},
+
+k4:{ h:"off the score · <span class=no>Buenos Aires, September 1939</span>", t:s=>`
+<p>Buenos Aires, the great team tournament — and between two rounds, war in Europe. The hall goes quiet over its sixty boards; men in national colours stand suddenly in the wrong hemisphere. Some sail home to be soldiers. Most stay. You stay — you, whose nation was dissolved by form-filling before its army marched — and the tournament, after a decent pause, plays on, because sixty boards are sixty small rooms and no one leaves a small room easily.</p>
+<p class="frag">From here I have only what everyone has: newsprint. He is <span class=q>the stateless first board</span>; he is <span class=q>the man who does not tire</span>; he gives no interviews.</p>`,
+ c:s=>[
+  {l:"Stay for the prize money; exile is expensive.", to:"k5"},
+  {l:"Stay for the boards; where else does an absent enemy live?", to:"k5", m:"forboards"},
+ ]},
+
+k5:{ h:"off the score · <span class=no>the stranded years, 1939–1941</span>", t:s=>`
+<p>The stranded years: the Argentine circuit, Montevideo, Mar del Plata, cheap hotels chosen by habit and kept by economy. You carry a folding pocket chess set now — I note whose habit that was; the newspapers note it too. Your game frightens the professionals in a way they cannot annotate: you do not calculate against the man opposite, they say; you calculate against someone who is not there, and the man opposite is merely standing where the shots land. The rankings climb. The interviews stay ungiven. At night, in the cheap rooms, you play both sides, for practice — you tell yourself for practice.</p>`,
+ c:s=>[
+  {l:"Issue the challenge: Czentovic, for the title, in Buenos Aires.", to:"k6"},
+  {l:"Wait one more season, until the money men come to you with the challenge already drawn.", to:"k6", m:"waited"},
+ ]},
+
+k6:{ h:"off the score · <span class=no>Buenos Aires, 1941 — the title match</span>", t:s=>`
+<p>Czentovic at last, across a real table, under electric light. His method is unchanged since the boy beat the sergeant: sit like a block, think with the body, and let the clock eat the other man. But his clock has nothing to eat in you. Slowness holds no terror for a man who has out-sat the Nothing itself; ten minutes a move is a Sunday. Game after game you wait him out and strike, wait him out and strike; his colleagues at the rail whisper that it is like watching a man besieged by his own reflection. On the last adjournment he does not appear at the resumption. The arbiter’s flag falls on an empty chair.</p>`,
+ c:s=>[
+  {l:"Take the title standing; someone must bow to the room.", to:"e6"},
+  {l:"Take the title seated, eyes on the board, as he would have taken it.", to:"e6", m:"seated"},
+ ]},
+/* ============ ENDINGS ============ */
+e1:{ finis:true, name:"Remember", verdict:"You left the board on Zweig’s word.",
+ t:s=> has("declined") ? `
+<p>You rose, and bowed, and the old courteous voice held: one game was the bargain, gentlemen; the account is closed. McConnor’s protest broke against your back like water. ${s.f.TOLD?
+ "Only I, in all that room, knew what account it was, and what it had cost to close it.":
+ "No one in that room knew what account you meant; I learned it — some of it — only years later, assembling this book."}
+Czentovic rose last, glanced once at the swept board, and paid you the only coin he carries: <span class=q>»For a dilettante, this gentleman is actually uncommonly gifted.«</span></p>` : `
+<p>The room came back to you square by square — the wood, the faces, the little clock. You stood; and it was the old voice again, the courteous one: <span class=q>»I beg your pardon, gentlemen. It is of course pure nonsense, what I said. Naturally the game remains Herr Czentovic’s.«</span> And to us: <span class=q>»You must forgive me the embarrassment; I warned you in advance not to expect too much.«</span> Then you bowed, and went, in the same modest and mysterious way in which you had first appeared among us.</p>
+<p>McConnor, robbed of his miracle, growled <span class=q>»Damned fool!«</span> into his whisky. Only I knew why this man would never touch a chessboard again. Czentovic rose last, cast one glance at the half-finished game, and paid his opponent the only coin he carries: <span class=q>»A pity. The attack was really not badly conceived. For a dilettante, this gentleman is actually uncommonly gifted.«</span></p>`,
+ cmp:s=>{
+  if (has("declined")) return `<p>You kept his path through cell and book and fever, and parted from him only at the last table: Zweig’s man said <span class=q>»Selbstverständlich«</span> to the second game and had to be fished out of it drowning; you closed the account after one. A small mercy, withheld by the author, granted by you. His book ends with a rescue; yours needed none — and which of the two is the happier ending I am too much his friend to decide.</p>`;
+  let tint = "";
+  if (has("smiled")) tint = " That you smiled at the doctor where Zweig’s man gave his word — the ocean kept your secret; it cost nothing, this once.";
+  else if (has("reluctant")) tint = " You came to the smoking room later than he did, and less willingly; the board did not mind waiting.";
+  return `<p>Set beside the book, your story is the book. You burned what his man burned, stole what he stole, split as he split, and stopped where he stopped — one game too deep, at a stranger’s word and the line of an old scar. Where you never diverged I say so plainly: you never diverged.${tint} Whether such fidelity is loyalty or captivity the book does not say; and neither, tonight, will I.</p>`;
+ }},
+
+e2:{ finis:true, name:"The Cure", verdict:"You won what Zweig would not allow.",
+ t:s=>`
+<p>You played the second game the way a man swims in a warm sea. At the sixty-first move Czentovic tipped his king with one finger — and then came what does not come in books like Zweig’s: he put out his hand, and you took it. McConnor ordered champagne for the smoking room, and then for the ship. At sunrise the coast of Brazil stood up out of the sea like a promise kept; and on the last evening the passengers presented you, laughing, with a travelling chess set, and you thanked them and meant it, and played the purser for matchsticks, and lost, and laughed. The game had been given back to you — not a fever, not a cell: a game, the oldest and most gracious of them, <span class=q>diletto</span>, delight. Our gracious great age had wanted your ruin. For once — for one passenger, on one boat — it had miscalculated.</p>`,
+ cmp:s=>`<p>You and the book parted in the cell, at the dead point, where his man stepped onto the ledge and split himself in two to stay alive, and you folded the hundred and fifty games into a breviary and stayed one. So the poison never entered; so the second game, which in the book is a drowning, became in yours a swim in warm water. Zweig allowed his man survival with a wound; you took the wound out of the story — and, be honest, a little of the truth with it. It is a lovely book you made. His is the greater, and the colder.</p>`},
+
+e3:{ finis:true, name:"The Phantom Game", verdict:"The other board claimed you.",
+ t:s=>`
+<p>What we watched then I will set down briefly, because I watched it with my hands useless in my lap. You played on — not against Czentovic; against the other one, the one only you could see. You called moves into a game that stood on no table; you demanded revanche of it, and were granted it, and demanded it again. The ship’s doctor was fetched; Czentovic — it should be recorded — stood aside with something almost like tact. At Rio two attendants walked you down the gangway, courteous as waiters, and the sea went on to Buenos Aires without you.</p>
+<p class="frag">Of what remains I possess a single document: a sanatorium bulletin, three lines, in Portuguese. The patient is calm. The patient plays, in the evenings, both sides of a game of chess. The patient is not to be disturbed at it.</p>`,
+ cmp:s=>{
+  if (has("torefree")) return `<p>You kept his path to the last inch of it, and went one refusal past the mark: his man heard <span class=q>»Remember!«</span> and surfaced; you shook off the hand and finished the other game. Zweig’s man crossed the gangway at Buenos Aires on his own feet; yours was walked ashore at Rio between attendants. The book you made is the one Zweig feared he was writing — he stopped at the brink and called the stopping mercy; you looked over.</p>`;
+  const how = has("rash") ?
+   "his man fled the smoking room and was followed by a stranger with questions; you accepted on the spot, and the hour on the deck-chair never happened." :
+   "his man gave his story to a stranger on a deck-chair; you kept yours courteously shut.";
+  return `<p>You parted from the book in the one hour that looked like nothing: ${how} The confession, it turns out, was the lifeline; the reticence was the sea. Everything else you did as he did — cell, book, poison, match — and it availed exactly nothing, because when the phantom game took you, no one in that room knew what there was to remember.</p>`;
+ }},
+
+e4:{ finis:true, name:"The Deposition", verdict:"You said everything; nothing of you remained to say it.",
+ t:s=>`
+<p>You survive. Let it be said plainly, because our gracious great age has made it rare: you eat, you draw a salary, you are not beaten — and the men whose fortunes you kept are beaten in your stead. After the first year the acquaintances stop crossing the street; not in forgiveness — in forgetting, which is cheaper.${has("curtain")?" You draw the blackout curtain early now; the window had begun to conduct hearings of its own.":""} A table, a bed, a washbasin, a window: a man needs so little; you learned that in a good school. Only the wallpaper you never look at. You know its pattern without looking, and you will know it in the dark until you die.</p>`,
+ cmp:s=>{
+  if (has("nobook")) return `<p>You parted from the book in the anteroom, at a coat with a bulge in its side pocket: his man stole, and the theft became ladder, weapon and wound at once; you stepped back — prudence, the cellar, the wall, who could blame you — and everything after followed from the book you did not take. Zweig’s man ends on the open sea with a scar closing; you end at a window over Vienna, whole in body. The other half of that sentence I will not write; you hear it every evening at the window.</p>`;
+  return `<p>You parted from the book at a shut door: his man screamed his surrender to a warder who did not hear, and blessed the deafness ever after; yours was heard. That is the entire difference — an ear — and out of it, two books: his ends on the open sea with a wound closing, yours at a desk in Vienna with the wound become the man. Zweig gave his man the Nothing and let him climb out of it on sixty-four squares. To you he would say only — he, who knew that age’s pressure at first hand — that no one who was not in the room has the right to the word <span class=q>coward</span>.</p>`;
+ }},
+
+e5:{ finis:true, name:"Steenookerzeel", verdict:"You left the story; the story did not notice.",
+ t:s=>`
+<p>The boat was going to Rio, and further; it does not matter. You live. You keep books — there are always books to keep, even for phantoms; especially for phantoms. You are the secretary of a court that does not exist, in countries not your own: exact, discreet, unarrested. And no one, in all these years, has ever locked you in a room with a wallpaper.</p>
+<p class="frag">Of Dr. B. after Lisbon my record is three pieces: a letter to his uncle, 1941, arranging masses for the housekeeper, deceased; a receipt for a trunk deposited with a Lisbon hotel and never reclaimed; and a line in the household book of a court that does not exist — <span class=q>to the doctor of laws, faithfully, the usual</span>. And here I must confess what the reader has perhaps long suspected: I never met him. No midnight boat, no smoking room, no two hours on a deck-chair. This book, from its second page onward, is conjecture; I say so plainly.</p>`,
+ cmp:s=>`<p>You left him on the first night, at the fork the book refuses in a single clause: his man stayed, and burned, and waited for the fists on the door; you took the train. From that knock came everything Zweig wrote — the Metropole, the Nothing, the book of a hundred and fifty games, the two selves, the match at sea; from your train came ledgers, a moat, and the long courtesies of exile. The story could not follow you; it stayed behind with the man who waited. You are alive and unwritten — a good bargain, and no book will ever tell you so.</p>`},
+
+e6:{ finis:true, name:"The White King", verdict:"To beat Czentovic, you had only to become him.",
+ t:s=>`
+<p>The bulletins reached even our boat — for I made my crossing anyway, reader, in the year the title changed hands, and the wireless room posted the moves at noon. On the last adjournment of the last game the champion did not appear at the resumption; the arbiter’s flag fell on an empty chair, and the title passed.${has("seated")?" The photographs show the winner seated, eyes on the board, exactly as the loser would have sat.":""}</p>
+<p class="frag">In the photographs the new world chess champion is hard to see well: a man who keeps his hotel bills small; a folding pocket chess set beside the coffee cup; hands locked behind him at the rail of some other liner — the proud self-sunk bearing of Napoleon in the well-known picture. He gives no interviews. He is said to have no conversation at all, except one, which he continues in the evenings, both sides of the board, with an opponent nobody sees.</p>`,
+ cmp:s=>`<p>You kept his cell, his book, his poison — and refused only the abjuration. Zweig built Czentovic to show what the game does to a man who is nothing else, and then built his Dr. B. to be rescued from becoming the proof; you declined the rescue and completed the demonstration. His book ends with the champion beaten and the dilettante saved; yours ends with the champion beaten and replaced. And somewhere inside it the doctor’s sentence goes on ticking — whoever has once been poisoned stays endangered — though he never said which of the two men at the table he meant.</p>`},
+
+};
+
+/* ---------- engine ---------- */
+const page = document.getElementById("page");
+
+function vis(n){ return n.c ? n.c(S).filter(c=>!c.cond||c.cond(S)) : []; }
+
+function render(id){
+  const n = N[id];
+  page.className = n.cls || "";
+  let html = "";
+  if (n.finis){
+    html += `<div class="txt">${n.t(S)}</div>`;
+    html += `<hr class="rule">`;
+    html += `<div class="finis"><div class="f">finis</div><div class="name">${n.name}</div>`;
+    html += `<p class="verdict">${n.verdict}</p>`;
+    html += `<div class="compare">${n.cmp(S)}</div>`;
+    html += `<div class="again"><button onclick="begin()">· begin again ·</button></div></div>`;
+  } else {
+    const off = n.h.startsWith("off");
+    html += `<p class="movehead${off?" off":""}">${n.h}</p>`;
+    html += `<div class="txt">${n.t(S)}</div>`;
+    html += `<ul class="choices">`;
+    vis(n).forEach((c,i)=>{
+      html += `<li><button class="${c.bare?"bare":""}" onclick="choose('${id}',${i})">${c.l}</button></li>`;
+    });
+    html += `</ul>`;
+  }
+  page.innerHTML = html;
+  window.scrollTo(0,0);
+}
+
+function goto(id){
+  page.classList.add("fading");
+  setTimeout(()=>{ render(id); page.classList.remove("fading"); }, 420);
+}
+
+function choose(id,i){
+  const c = vis(N[id])[i];
+  if (!c) return;
+  if (c.f) c.f.split(" ").forEach(f=>S.f[f]=true);
+  if (c.m) c.m.split(" ").forEach(m=>S.m.add(m));
+  goto(c.to);
+}
+
+function begin(){ reset(); goto("n1"); }
+
+reset();
+page.innerHTML = TITLE;
+</script>
+</body>
+</html>
